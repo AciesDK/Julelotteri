@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Acies Julelotteri</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800&display=swap" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">Acies · December 2026</p>
+      <h1 id="page-title">Julelotteri</h1>
+      <p class="intro-text">Hver dag i december trækker vi lod blandt alle medarbejdere.</p>
+
+      <form id="option-form" class="option-form">
+        <label for="option-input">Ny medarbejder</label>
+        <div class="input-row">
+          <input id="option-input" name="option" type="text" maxlength="40" autocomplete="off" placeholder="Navn" required />
+          <button type="submit" class="button button-secondary">Tilføj</button>
+        </div>
+        <p id="form-message" class="form-message" aria-live="polite"></p>
+      </form>
+
+      <div class="option-heading">
+        <h2>Medarbejdere</h2>
+        <div class="option-actions">
+          <button id="restore-button" type="button" class="text-button">Gendan liste</button>
+          <button id="clear-button" type="button" class="text-button">Ryd alle</button>
+          <button id="reset-wins-button" type="button" class="text-button">Nulstil tællere</button>
+        </div>
+      </div>
+      <ul id="option-list" class="option-list" aria-label="Medarbejdere på hjulet"></ul>
+    </section>
+
+    <section class="wheel-section" aria-label="Lykkehjul">
+      <div class="wheel-wrapper">
+        <div class="pointer" aria-hidden="true"></div>
+        <canvas id="wheel" width="1000" height="1000" aria-label="Lykkehjul med medarbejdernes navne"></canvas>
+      </div>
+      <button id="spin-button" type="button" class="button button-primary">Drej hjulet</button>
+      <p id="wheel-hint" class="wheel-hint">Der skal være mindst to navne på hjulet.</p>
+      <div id="result" class="result" aria-live="assertive"></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
