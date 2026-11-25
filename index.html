@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800&display=swap" />
   <link rel="stylesheet" href="style.css" />
 </head>
-<body>
+<body class="is-locked">
   <div id="snow" class="snow" aria-hidden="true"></div>
   <main class="app-shell">
     <section class="intro" aria-labelledby="page-title">
@@ -30,7 +30,18 @@
       </div>
       <p id="intro-text" class="intro-text">Kun medarbejdere, der har afleveret en gave, er med i julelotteriet.</p>
 
-      <form id="option-form" class="option-form">
+      <div class="admin-bar">
+        <button id="admin-toggle" type="button" class="text-button admin-toggle">🔒 Rediger navne</button>
+        <form id="admin-form" class="admin-form" hidden>
+          <div class="input-row">
+            <input id="admin-code" type="password" autocomplete="off" placeholder="Kode" aria-label="Kode til redigering" />
+            <button type="submit" class="button button-secondary">Lås op</button>
+          </div>
+          <p id="admin-message" class="form-message" aria-live="polite"></p>
+        </form>
+      </div>
+
+      <form id="option-form" class="option-form admin-only">
         <label for="option-input">Ny medarbejder</label>
         <div class="input-row">
           <input id="option-input" name="option" type="text" maxlength="40" autocomplete="off" placeholder="Navn" required />
@@ -42,15 +53,15 @@
       <div class="option-heading">
         <h2>Medarbejdere</h2>
         <div class="option-actions">
-          <button id="restore-button" type="button" class="text-button">Gendan liste</button>
-          <button id="clear-button" type="button" class="text-button">Ryd alle</button>
-          <button id="reset-wins-button" type="button" class="text-button">Nulstil tællere</button>
+          <button id="restore-button" type="button" class="text-button admin-only">Gendan liste</button>
+          <button id="clear-button" type="button" class="text-button admin-only">Ryd alle</button>
+          <button id="reset-wins-button" type="button" class="text-button admin-only">Nulstil tællere</button>
         </div>
       </div>
       <p id="gift-summary" class="gift-summary">
         <span id="gift-count"></span>
-        <button id="gift-all-button" type="button" class="text-button">Markér alle</button>
-        <button id="gift-none-button" type="button" class="text-button">Fjern alle</button>
+        <button id="gift-all-button" type="button" class="text-button admin-only">Markér alle</button>
+        <button id="gift-none-button" type="button" class="text-button admin-only">Fjern alle</button>
       </p>
       <ul id="option-list" class="option-list" aria-label="Medarbejdere på hjulet"></ul>
     </section>

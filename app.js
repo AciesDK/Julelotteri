@@ -2,6 +2,8 @@ const STORAGE_KEY = "acies-julelotteri-medarbejdere";
 const WINS_STORAGE_KEY = "acies-julelotteri-vinderantal";
 const SIDE_WINS_STORAGE_KEY = "acies-julelotteri-sidepraemier-vinderantal";
 const GIFTS_STORAGE_KEY = "acies-julelotteri-gavegivere";
+const ADMIN_STORAGE_KEY = "acies-julelotteri-redigering";
+const ADMIN_CODE_HASH = "f4d37ead4524b5cdb07f6a02387195f47bd12be428c26631f66134d6475ab234";
 const DEFAULT_OPTIONS = [
   "Alex", "Christoffer", "Anders", "Bjarne", "Carsten", "Flemse", "HC", "Jacob", "Jens", "Jesper L",
   "Jesper W", "Jonas", "Jonathan", "Jørgen Bo", "Kent", "Lars M", "Lars N", "Lene", "Louise", "Marc",
@@ -51,6 +53,10 @@ const giftSummary = document.querySelector("#gift-summary");
 const giftCount = document.querySelector("#gift-count");
 const giftAllButton = document.querySelector("#gift-all-button");
 const giftNoneButton = document.querySelector("#gift-none-button");
+const adminToggle = document.querySelector("#admin-toggle");
+const adminForm = document.querySelector("#admin-form");
+const adminCode = document.querySelector("#admin-code");
+const adminMessage = document.querySelector("#admin-message");
 
 let mode = "lottery";
 let options = loadOptions();
@@ -58,6 +64,7 @@ let gifts = new Set(loadList(GIFTS_STORAGE_KEY));
 let winsByMode = { lottery: loadWins(WINS_STORAGE_KEY), side: loadWins(SIDE_WINS_STORAGE_KEY) };
 let currentRotation = 0;
 let isSpinning = false;
+let isAdmin = loadAdmin();
 
 function loadOptions() {
   const saved = loadList(STORAGE_KEY, null);
@@ -87,6 +94,57 @@ function store(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {}
+}
+
+function loadAdmin() {
+  try {
+    return localStorage.getItem(ADMIN_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function setAdmin(value) {
+  isAdmin = value;
+  try {
+    if (value) localStorage.setItem(ADMIN_STORAGE_KEY, "1");
+    else localStorage.removeItem(ADMIN_STORAGE_KEY);
+  } catch {}
+  render();
+}
+
+async function hashText(text) {
+  const bytes = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function toggleAdmin() {
+  if (isAdmin) {
+    setAdmin(false);
+    return;
+  }
+  adminForm.hidden = !adminForm.hidden;
+  adminMessage.textContent = "";
+  if (!adminForm.hidden) adminCode.focus();
+}
+
+async function unlockAdmin(event) {
+  event.preventDefault();
+  const code = adminCode.value.trim();
+  if (!code) {
+    adminMessage.textContent = "Skriv koden først.";
+    return;
+  }
+  if ((await hashText(code)) !== ADMIN_CODE_HASH) {
+    adminMessage.textContent = "Forkert kode.";
+    adminCode.select();
+    return;
+  }
+  adminCode.value = "";
+  adminMessage.textContent = "";
+  adminForm.hidden = true;
+  setAdmin(true);
 }
 
 function saveOptions() {
@@ -132,6 +190,10 @@ function render() {
   const wheelOptions = getWheelOptions();
   const config = MODES[mode];
 
+  document.body.classList.toggle("is-locked", !isAdmin);
+  adminToggle.textContent = isAdmin ? "🔓 Lås redigering" : "🔒 Rediger navne";
+  if (isAdmin) adminForm.hidden = true;
+
   tabs.forEach((tab) => {
     tab.setAttribute("aria-selected", String(tab.dataset.mode === mode));
     tab.disabled = isSpinning;
@@ -176,7 +238,7 @@ function renderOptionList(wheelOptions) {
     const item = document.createElement("li");
     item.className = isOnWheel ? "option-item" : "option-item is-off";
 
-    if (mode === "lottery") {
+    if (mode === "lottery" && isAdmin) {
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
       checkbox.className = "gift-checkbox";
@@ -212,7 +274,8 @@ function renderOptionList(wheelOptions) {
     removeButton.setAttribute("aria-label", `Fjern ${option}`);
     removeButton.textContent = "×";
 
-    item.append(color, name, winsBadge, removeButton);
+    item.append(color, name, winsBadge);
+    if (isAdmin) item.append(removeButton);
     optionList.append(item);
   });
 }
@@ -314,6 +377,7 @@ function setMode(newMode) {
 
 function addOption(event) {
   event.preventDefault();
+  if (!isAdmin) return;
   const newOption = optionInput.value.trim();
   const alreadyExists = options.some((option) => option.localeCompare(newOption, "da", { sensitivity: "base" }) === 0);
 
@@ -343,7 +407,7 @@ function addOption(event) {
 }
 
 function handleListClick(event) {
-  if (isSpinning) return;
+  if (isSpinning || !isAdmin) return;
   const removeButton = event.target.closest("button[data-index]");
   if (!removeButton) return;
 
@@ -355,7 +419,7 @@ function handleListClick(event) {
 
 function handleListChange(event) {
   const checkbox = event.target.closest("input[data-gift-index]");
-  if (!checkbox || isSpinning) return;
+  if (!checkbox || isSpinning || !isAdmin) return;
 
   const key = nameKey(options[Number(checkbox.dataset.giftIndex)]);
   if (checkbox.checked) gifts.add(key);
@@ -366,7 +430,7 @@ function handleListChange(event) {
 }
 
 function setAllGifts(given) {
-  if (isSpinning) return;
+  if (isSpinning || !isAdmin) return;
   gifts = given ? new Set(options.map(nameKey)) : new Set();
   saveGifts();
   result.replaceChildren();
@@ -374,7 +438,7 @@ function setAllGifts(given) {
 }
 
 function clearOptions() {
-  if (isSpinning || options.length === 0) return;
+  if (isSpinning || !isAdmin || options.length === 0) return;
   options = [];
   result.replaceChildren();
   saveOptions();
@@ -383,7 +447,7 @@ function clearOptions() {
 }
 
 function restoreOptions() {
-  if (isSpinning) return;
+  if (isSpinning || !isAdmin) return;
   options = [...DEFAULT_OPTIONS];
   formMessage.textContent = "";
   result.replaceChildren();
@@ -392,7 +456,7 @@ function restoreOptions() {
 }
 
 function resetWins() {
-  if (isSpinning || !hasAnyWins()) return;
+  if (isSpinning || !isAdmin || !hasAnyWins()) return;
   if (!window.confirm(MODES[mode].resetConfirm)) return;
   winsByMode[mode] = {};
   saveWins();
@@ -460,6 +524,8 @@ function showResult(winner, forMode) {
 }
 
 tabs.forEach((tab) => tab.addEventListener("click", () => setMode(tab.dataset.mode)));
+adminToggle.addEventListener("click", toggleAdmin);
+adminForm.addEventListener("submit", unlockAdmin);
 optionForm.addEventListener("submit", addOption);
 optionList.addEventListener("click", handleListClick);
 optionList.addEventListener("change", handleListChange);

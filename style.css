@@ -507,3 +507,24 @@ input::placeholder {
     display: none;
   }
 }
+
+/* Redigering kun med kode */
+.is-locked .admin-only {
+  display: none !important;
+}
+
+.admin-bar {
+  margin-bottom: 0.9rem;
+}
+
+.admin-toggle {
+  margin-left: -0.3rem;
+}
+
+.admin-form {
+  margin-top: 0.4rem;
+}
+
+.admin-form[hidden] {
+  display: none;
+}
