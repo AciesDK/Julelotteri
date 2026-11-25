@@ -2,8 +2,11 @@ const STORAGE_KEY = "acies-julelotteri-medarbejdere";
 const WINS_STORAGE_KEY = "acies-julelotteri-vinderantal";
 const SIDE_WINS_STORAGE_KEY = "acies-julelotteri-sidepraemier-vinderantal";
 const GIFTS_STORAGE_KEY = "acies-julelotteri-gavegivere";
-const ADMIN_STORAGE_KEY = "acies-julelotteri-redigering";
-const ADMIN_CODE_HASH = "f4d37ead4524b5cdb07f6a02387195f47bd12be428c26631f66134d6475ab234";
+const ADMIN_STORAGE_KEY = "acies-julelotteri-redigeringsnoegle";
+const OLD_ADMIN_STORAGE_KEY = "acies-julelotteri-redigering";
+const ADMIN_SALT = "fec5651843a4134a14b2b68b105a9540";
+const ADMIN_ITERATIONS = 300000;
+const ADMIN_KEY_CHECK = "1e2b0c37ff05ed5f8b9e39dd8b408612aedb27e1446493d2f65353f30479aab9";
 const DEFAULT_OPTIONS = [
   "Alex", "Christoffer", "Anders", "Bjarne", "Carsten", "Flemse", "HC", "Jacob", "Jens", "Jesper L",
   "Jesper W", "Jonas", "Jonathan", "Jørgen Bo", "Kent", "Lars M", "Lars N", "Lene", "Louise", "Marc",
@@ -64,7 +67,7 @@ let gifts = new Set(loadList(GIFTS_STORAGE_KEY));
 let winsByMode = { lottery: loadWins(WINS_STORAGE_KEY), side: loadWins(SIDE_WINS_STORAGE_KEY) };
 let currentRotation = 0;
 let isSpinning = false;
-let isAdmin = loadAdmin();
+let isAdmin = false;
 
 function loadOptions() {
   const saved = loadList(STORAGE_KEY, null);
@@ -96,27 +99,53 @@ function store(key, value) {
   } catch {}
 }
 
-function loadAdmin() {
-  try {
-    return localStorage.getItem(ADMIN_STORAGE_KEY) === "1";
-  } catch {
-    return false;
-  }
+function toHex(buffer) {
+  return [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function setAdmin(value) {
+function fromHex(hex) {
+  return new Uint8Array(hex.match(/../g).map((pair) => parseInt(pair, 16)));
+}
+
+async function sha256Hex(text) {
+  return toHex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+}
+
+async function deriveKey(code) {
+  const normalized = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(normalized), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: fromHex(ADMIN_SALT), iterations: ADMIN_ITERATIONS },
+    material,
+    256,
+  );
+  return toHex(bits);
+}
+
+async function isValidKey(key) {
+  return typeof key === "string" && /^[0-9a-f]{64}$/.test(key) && (await sha256Hex(key)) === ADMIN_KEY_CHECK;
+}
+
+async function loadAdmin() {
+  try {
+    localStorage.removeItem(OLD_ADMIN_STORAGE_KEY);
+    const key = localStorage.getItem(ADMIN_STORAGE_KEY);
+    if (await isValidKey(key)) {
+      isAdmin = true;
+      render();
+    } else if (key) {
+      localStorage.removeItem(ADMIN_STORAGE_KEY);
+    }
+  } catch {}
+}
+
+function setAdmin(value, key) {
   isAdmin = value;
   try {
-    if (value) localStorage.setItem(ADMIN_STORAGE_KEY, "1");
+    if (value && key) localStorage.setItem(ADMIN_STORAGE_KEY, key);
     else localStorage.removeItem(ADMIN_STORAGE_KEY);
   } catch {}
   render();
-}
-
-async function hashText(text) {
-  const bytes = new TextEncoder().encode(text);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function toggleAdmin() {
@@ -136,7 +165,9 @@ async function unlockAdmin(event) {
     adminMessage.textContent = "Skriv koden først.";
     return;
   }
-  if ((await hashText(code)) !== ADMIN_CODE_HASH) {
+  adminMessage.textContent = "Tjekker…";
+  const key = await deriveKey(code);
+  if (!(await isValidKey(key))) {
     adminMessage.textContent = "Forkert kode.";
     adminCode.select();
     return;
@@ -144,7 +175,7 @@ async function unlockAdmin(event) {
   adminCode.value = "";
   adminMessage.textContent = "";
   adminForm.hidden = true;
-  setAdmin(true);
+  setAdmin(true, key);
 }
 
 function saveOptions() {
@@ -540,6 +571,7 @@ resetWinsButton.addEventListener("click", resetWins);
 spinButton.addEventListener("click", spinWheel);
 
 render();
+loadAdmin();
 document.fonts?.ready.then(() => drawWheel());
 
 function letItSnow() {
