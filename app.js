@@ -22,7 +22,7 @@ const MODES = {
     title: "Julelotteri",
     intro: "Kun medarbejdere, der har afleveret en gave, er med i julelotteriet. Sæt flueben ved dem, der har afleveret en gave.",
     resultLabel: "Vinder af gaven",
-    tooFew: "Sæt flueben ved mindst to medarbejdere, der har afleveret en gave.",
+    tooFew: "Sæt flueben ved mindst to gavegivere.",
     resetConfirm: "Vil du nulstille alle vindertællere for julelotteriet? Det kan ikke fortrydes.",
   },
   side: {
@@ -202,9 +202,12 @@ function render() {
   introText.textContent = config.intro;
   document.title = `Acies ${config.title}`;
 
-  giftSummary.hidden = mode !== "lottery";
   const giftTotal = options.filter(hasGift).length;
-  giftCount.textContent = `${giftTotal} af ${options.length} har afleveret en gave`;
+  giftCount.textContent = mode === "lottery"
+    ? `${giftTotal} af ${options.length} har afleveret en gave`
+    : `Alle ${options.length} medarbejdere er med`;
+  giftAllButton.classList.toggle("is-invisible", mode !== "lottery");
+  giftNoneButton.classList.toggle("is-invisible", mode !== "lottery");
   giftAllButton.disabled = isSpinning || options.length === 0 || giftTotal === options.length;
   giftNoneButton.disabled = isSpinning || giftTotal === 0;
 

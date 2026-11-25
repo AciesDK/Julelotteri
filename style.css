@@ -41,7 +41,7 @@ input:focus-visible {
   display: grid;
   grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
   gap: clamp(1.5rem, 4vw, 4rem);
-  align-items: center;
+  align-items: start;
   width: min(84rem, calc(100% - 2rem));
   min-height: 100vh;
   margin: 0 auto;
@@ -527,4 +527,9 @@ input::placeholder {
 
 .admin-form[hidden] {
   display: none;
+}
+
+/* Faste positioner ved faneskift */
+.gift-summary .is-invisible {
+  visibility: hidden;
 }
