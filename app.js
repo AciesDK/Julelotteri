@@ -1,5 +1,7 @@
 const STORAGE_KEY = "acies-julelotteri-medarbejdere";
 const WINS_STORAGE_KEY = "acies-julelotteri-vinderantal";
+const SIDE_WINS_STORAGE_KEY = "acies-julelotteri-sidepraemier-vinderantal";
+const GIFTS_STORAGE_KEY = "acies-julelotteri-gavegivere";
 const DEFAULT_OPTIONS = [
   "Alex", "Christoffer", "Anders", "Bjarne", "Carsten", "Flemse", "HC", "Jacob", "Jens", "Jesper L",
   "Jesper W", "Jonas", "Jonathan", "Jørgen Bo", "Kent", "Lars M", "Lars N", "Lene", "Louise", "Marc",
@@ -13,6 +15,23 @@ const COLORS = [
 ];
 const FONT_FAMILY = "Montserrat, 'Helvetica Neue', Arial, sans-serif";
 
+const MODES = {
+  lottery: {
+    title: "Julelotteri",
+    intro: "Kun medarbejdere, der har afleveret en gave, er med i julelotteriet. Sæt flueben ved dem, der har afleveret en gave.",
+    resultLabel: "Vinder af gaven",
+    tooFew: "Sæt flueben ved mindst to medarbejdere, der har afleveret en gave.",
+    resetConfirm: "Vil du nulstille alle vindertællere for julelotteriet? Det kan ikke fortrydes.",
+  },
+  side: {
+    title: "Sidepræmier",
+    intro: "Alle medarbejdere er med i trækningen om sidepræmierne – også dem, der ikke har afleveret en gave.",
+    resultLabel: "Vinder af sidepræmie",
+    tooFew: "Der skal være mindst to medarbejdere på hjulet.",
+    resetConfirm: "Vil du nulstille alle vindertællere for sidepræmierne? Det kan ikke fortrydes.",
+  },
+};
+
 const canvas = document.querySelector("#wheel");
 const context = canvas.getContext("2d");
 const optionForm = document.querySelector("#option-form");
@@ -25,30 +44,38 @@ const restoreButton = document.querySelector("#restore-button");
 const resetWinsButton = document.querySelector("#reset-wins-button");
 const wheelHint = document.querySelector("#wheel-hint");
 const result = document.querySelector("#result");
+const pageTitle = document.querySelector("#page-title");
+const introText = document.querySelector("#intro-text");
+const tabs = [...document.querySelectorAll(".tab")];
+const giftSummary = document.querySelector("#gift-summary");
+const giftCount = document.querySelector("#gift-count");
+const giftAllButton = document.querySelector("#gift-all-button");
+const giftNoneButton = document.querySelector("#gift-none-button");
 
+let mode = "lottery";
 let options = loadOptions();
-let wins = loadWins();
+let gifts = new Set(loadList(GIFTS_STORAGE_KEY));
+let winsByMode = { lottery: loadWins(WINS_STORAGE_KEY), side: loadWins(SIDE_WINS_STORAGE_KEY) };
 let currentRotation = 0;
 let isSpinning = false;
 
 function loadOptions() {
+  const saved = loadList(STORAGE_KEY, null);
+  return saved ?? [...DEFAULT_OPTIONS];
+}
+
+function loadList(key, fallback = []) {
   try {
-    const savedOptions = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return Array.isArray(savedOptions) && savedOptions.every((option) => typeof option === "string") ? savedOptions : [...DEFAULT_OPTIONS];
+    const saved = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(saved) && saved.every((item) => typeof item === "string") ? saved : fallback;
   } catch {
-    return [...DEFAULT_OPTIONS];
+    return fallback;
   }
 }
 
-function saveOptions() {
+function loadWins(key) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(options));
-  } catch {}
-}
-
-function loadWins() {
-  try {
-    const savedWins = JSON.parse(localStorage.getItem(WINS_STORAGE_KEY));
+    const savedWins = JSON.parse(localStorage.getItem(key));
     if (!savedWins || typeof savedWins !== "object" || Array.isArray(savedWins)) return {};
     return Object.fromEntries(Object.entries(savedWins).filter(([, count]) => Number.isInteger(count) && count >= 0));
   } catch {
@@ -56,22 +83,44 @@ function loadWins() {
   }
 }
 
-function saveWins() {
+function store(key, value) {
   try {
-    localStorage.setItem(WINS_STORAGE_KEY, JSON.stringify(wins));
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {}
 }
 
-function winKey(name) {
+function saveOptions() {
+  store(STORAGE_KEY, options);
+}
+
+function saveGifts() {
+  store(GIFTS_STORAGE_KEY, [...gifts]);
+}
+
+function saveWins() {
+  store(WINS_STORAGE_KEY, winsByMode.lottery);
+  store(SIDE_WINS_STORAGE_KEY, winsByMode.side);
+}
+
+function nameKey(name) {
   return name.trim().toLocaleLowerCase("da");
 }
 
-function getWins(name) {
-  return Object.hasOwn(wins, winKey(name)) ? wins[winKey(name)] : 0;
+function hasGift(name) {
+  return gifts.has(nameKey(name));
+}
+
+function getWins(name, forMode = mode) {
+  const wins = winsByMode[forMode];
+  return Object.hasOwn(wins, nameKey(name)) ? wins[nameKey(name)] : 0;
 }
 
 function hasAnyWins() {
-  return Object.values(wins).some((count) => count > 0);
+  return Object.values(winsByMode[mode]).some((count) => count > 0);
+}
+
+function getWheelOptions() {
+  return mode === "lottery" ? options.filter(hasGift) : [...options];
 }
 
 function getColor(index, count) {
@@ -80,16 +129,33 @@ function getColor(index, count) {
 }
 
 function render() {
-  renderOptionList();
-  drawWheel();
-  spinButton.disabled = options.length < 2 || isSpinning;
+  const wheelOptions = getWheelOptions();
+  const config = MODES[mode];
+
+  tabs.forEach((tab) => {
+    tab.setAttribute("aria-selected", String(tab.dataset.mode === mode));
+    tab.disabled = isSpinning;
+  });
+  pageTitle.textContent = config.title;
+  introText.textContent = config.intro;
+  document.title = `Acies ${config.title}`;
+
+  giftSummary.hidden = mode !== "lottery";
+  const giftTotal = options.filter(hasGift).length;
+  giftCount.textContent = `${giftTotal} af ${options.length} har afleveret en gave`;
+  giftAllButton.disabled = isSpinning || options.length === 0 || giftTotal === options.length;
+  giftNoneButton.disabled = isSpinning || giftTotal === 0;
+
+  renderOptionList(wheelOptions);
+  drawWheel(wheelOptions);
+  spinButton.disabled = wheelOptions.length < 2 || isSpinning;
   clearButton.disabled = options.length === 0 || isSpinning;
   restoreButton.disabled = isSpinning;
   resetWinsButton.disabled = isSpinning || !hasAnyWins();
-  wheelHint.textContent = options.length < 2 ? "Der skal være mindst to navne på hjulet." : `${options.length} medarbejdere på hjulet`;
+  wheelHint.textContent = wheelOptions.length < 2 ? config.tooFew : `${wheelOptions.length} medarbejdere på hjulet`;
 }
 
-function renderOptionList() {
+function renderOptionList(wheelOptions) {
   optionList.replaceChildren();
 
   if (options.length === 0) {
@@ -100,17 +166,31 @@ function renderOptionList() {
     return;
   }
 
+  const wheelIndex = new Map(wheelOptions.map((option, index) => [option, index]));
   const sortedOptions = options
     .map((option, index) => ({ option, index }))
     .sort((first, second) => getWins(second.option) - getWins(first.option));
 
   sortedOptions.forEach(({ option, index }) => {
+    const isOnWheel = wheelIndex.has(option);
     const item = document.createElement("li");
-    item.className = "option-item";
+    item.className = isOnWheel ? "option-item" : "option-item is-off";
+
+    if (mode === "lottery") {
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.className = "gift-checkbox";
+      checkbox.checked = hasGift(option);
+      checkbox.disabled = isSpinning;
+      checkbox.dataset.giftIndex = index;
+      checkbox.title = "Har afleveret en gave";
+      checkbox.setAttribute("aria-label", `${option} har afleveret en gave`);
+      item.append(checkbox);
+    }
 
     const color = document.createElement("span");
-    color.className = "option-color";
-    color.style.backgroundColor = getColor(index, options.length).fill;
+    color.className = isOnWheel ? "option-color" : "option-color is-off";
+    if (isOnWheel) color.style.backgroundColor = getColor(wheelIndex.get(option), wheelOptions.length).fill;
 
     const name = document.createElement("span");
     name.className = "option-name";
@@ -120,7 +200,8 @@ function renderOptionList() {
     const winsBadge = document.createElement("span");
     winsBadge.className = winCount === 0 ? "option-wins option-wins-zero" : "option-wins";
     winsBadge.textContent = winCount;
-    const winsLabel = `Vundet ${winCount} ${winCount === 1 ? "gang" : "gange"}`;
+    const prizeWord = mode === "lottery" ? "gaven" : "en sidepræmie";
+    const winsLabel = `Vundet ${prizeWord} ${winCount} ${winCount === 1 ? "gang" : "gange"}`;
     winsBadge.title = winsLabel;
     winsBadge.setAttribute("aria-label", winsLabel);
 
@@ -136,7 +217,7 @@ function renderOptionList() {
   });
 }
 
-function drawWheel(rotation = currentRotation) {
+function drawWheel(wheelOptions = getWheelOptions(), rotation = currentRotation) {
   const size = canvas.width;
   const scale = size / 700;
   const center = size / 2;
@@ -147,7 +228,7 @@ function drawWheel(rotation = currentRotation) {
   context.translate(center, center);
   context.rotate(rotation);
 
-  if (options.length === 0) {
+  if (wheelOptions.length === 0) {
     context.beginPath();
     context.arc(0, 0, radius, 0, Math.PI * 2);
     context.fillStyle = "#e9e5e4";
@@ -161,15 +242,15 @@ function drawWheel(rotation = currentRotation) {
     return;
   }
 
-  const segmentAngle = (Math.PI * 2) / options.length;
-  const isRadialText = options.length > 8;
-  const fontSize = getFontSize(options.length, radius, segmentAngle) * (isRadialText ? 1 : scale);
+  const segmentAngle = (Math.PI * 2) / wheelOptions.length;
+  const isRadialText = wheelOptions.length > 8;
+  const fontSize = getFontSize(wheelOptions.length, radius, segmentAngle) * (isRadialText ? 1 : scale);
 
-  options.forEach((option, index) => {
+  wheelOptions.forEach((option, index) => {
     const startAngle = -Math.PI / 2 + index * segmentAngle;
     const endAngle = startAngle + segmentAngle;
     const middleAngle = startAngle + segmentAngle / 2;
-    const color = getColor(index, options.length);
+    const color = getColor(index, wheelOptions.length);
 
     context.beginPath();
     context.moveTo(0, 0);
@@ -223,6 +304,14 @@ function truncate(value, maximumLength) {
   return value.length > maximumLength ? `${value.slice(0, maximumLength - 1)}…` : value;
 }
 
+function setMode(newMode) {
+  if (isSpinning || newMode === mode || !MODES[newMode]) return;
+  mode = newMode;
+  formMessage.textContent = "";
+  result.replaceChildren();
+  render();
+}
+
 function addOption(event) {
   event.preventDefault();
   const newOption = optionInput.value.trim();
@@ -235,12 +324,16 @@ function addOption(event) {
   }
 
   if (alreadyExists) {
-    formMessage.textContent = "Det navn står allerede på hjulet.";
+    formMessage.textContent = "Det navn står allerede på listen.";
     optionInput.select();
     return;
   }
 
   options.push(newOption);
+  if (mode === "lottery") {
+    gifts.add(nameKey(newOption));
+    saveGifts();
+  }
   optionInput.value = "";
   formMessage.textContent = "";
   result.replaceChildren();
@@ -249,13 +342,34 @@ function addOption(event) {
   optionInput.focus();
 }
 
-function removeOption(event) {
+function handleListClick(event) {
+  if (isSpinning) return;
   const removeButton = event.target.closest("button[data-index]");
-  if (!removeButton || isSpinning) return;
+  if (!removeButton) return;
 
   options.splice(Number(removeButton.dataset.index), 1);
   result.replaceChildren();
   saveOptions();
+  render();
+}
+
+function handleListChange(event) {
+  const checkbox = event.target.closest("input[data-gift-index]");
+  if (!checkbox || isSpinning) return;
+
+  const key = nameKey(options[Number(checkbox.dataset.giftIndex)]);
+  if (checkbox.checked) gifts.add(key);
+  else gifts.delete(key);
+  saveGifts();
+  result.replaceChildren();
+  render();
+}
+
+function setAllGifts(given) {
+  if (isSpinning) return;
+  gifts = given ? new Set(options.map(nameKey)) : new Set();
+  saveGifts();
+  result.replaceChildren();
   render();
 }
 
@@ -279,22 +393,24 @@ function restoreOptions() {
 
 function resetWins() {
   if (isSpinning || !hasAnyWins()) return;
-  if (!window.confirm("Vil du nulstille alle vindertællere? Det kan ikke fortrydes.")) return;
-  wins = {};
+  if (!window.confirm(MODES[mode].resetConfirm)) return;
+  winsByMode[mode] = {};
   saveWins();
   render();
 }
 
 function spinWheel() {
-  if (isSpinning || options.length < 2) return;
+  const wheelOptions = getWheelOptions();
+  if (isSpinning || wheelOptions.length < 2) return;
 
+  const spinMode = mode;
   isSpinning = true;
   result.replaceChildren();
   render();
 
   const duration = 3000 + Math.random() * 2000;
-  const segmentAngle = (Math.PI * 2) / options.length;
-  const selectedIndex = Math.floor(Math.random() * options.length);
+  const segmentAngle = (Math.PI * 2) / wheelOptions.length;
+  const selectedIndex = Math.floor(Math.random() * wheelOptions.length);
   const selectedLandingAngle = -Math.PI / 2 + selectedIndex * segmentAngle + Math.random() * segmentAngle;
   const targetModulo = normalizeAngle(-Math.PI / 2 - selectedLandingAngle);
   const startModulo = normalizeAngle(currentRotation);
@@ -307,7 +423,7 @@ function spinWheel() {
   function animate(timestamp) {
     const progress = Math.min((timestamp - startTime) / duration, 1);
     const easedProgress = 1 - Math.pow(1 - progress, 4);
-    drawWheel(startRotation + (targetRotation - startRotation) * easedProgress);
+    drawWheel(wheelOptions, startRotation + (targetRotation - startRotation) * easedProgress);
 
     if (progress < 1) {
       requestAnimationFrame(animate);
@@ -316,10 +432,10 @@ function spinWheel() {
 
     currentRotation = normalizeAngle(targetRotation);
     isSpinning = false;
-    const winner = options[selectedIndex];
-    wins[winKey(winner)] = getWins(winner) + 1;
+    const winner = wheelOptions[selectedIndex];
+    winsByMode[spinMode][nameKey(winner)] = getWins(winner, spinMode) + 1;
     saveWins();
-    showResult(winner);
+    showResult(winner, spinMode);
     render();
   }
 
@@ -331,10 +447,10 @@ function normalizeAngle(angle) {
   return ((angle % fullRotation) + fullRotation) % fullRotation;
 }
 
-function showResult(winner) {
+function showResult(winner, forMode) {
   const label = document.createElement("span");
   label.className = "result-label";
-  label.textContent = "Dagens vinder";
+  label.textContent = MODES[forMode].resultLabel;
 
   const name = document.createElement("strong");
   name.className = "result-name";
@@ -343,8 +459,12 @@ function showResult(winner) {
   result.append(label, name);
 }
 
+tabs.forEach((tab) => tab.addEventListener("click", () => setMode(tab.dataset.mode)));
 optionForm.addEventListener("submit", addOption);
-optionList.addEventListener("click", removeOption);
+optionList.addEventListener("click", handleListClick);
+optionList.addEventListener("change", handleListChange);
+giftAllButton.addEventListener("click", () => setAllGifts(true));
+giftNoneButton.addEventListener("click", () => setAllGifts(false));
 clearButton.addEventListener("click", clearOptions);
 restoreButton.addEventListener("click", restoreOptions);
 resetWinsButton.addEventListener("click", resetWins);

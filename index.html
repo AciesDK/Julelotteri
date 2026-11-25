@@ -12,9 +12,13 @@
 <body>
   <main class="app-shell">
     <section class="intro" aria-labelledby="page-title">
+      <div class="tabs" role="tablist" aria-label="Vælg hjul">
+        <button id="tab-lottery" type="button" role="tab" class="tab" data-mode="lottery" aria-selected="true">Julelotteri</button>
+        <button id="tab-side" type="button" role="tab" class="tab" data-mode="side" aria-selected="false">Sidepræmier</button>
+      </div>
       <p class="eyebrow">Acies · December 2026</p>
       <h1 id="page-title">Julelotteri</h1>
-      <p class="intro-text">Hver dag i december trækker vi lod blandt alle medarbejdere.</p>
+      <p id="intro-text" class="intro-text">Kun medarbejdere, der har afleveret en gave, er med i julelotteriet.</p>
 
       <form id="option-form" class="option-form">
         <label for="option-input">Ny medarbejder</label>
@@ -33,6 +37,11 @@
           <button id="reset-wins-button" type="button" class="text-button">Nulstil tællere</button>
         </div>
       </div>
+      <p id="gift-summary" class="gift-summary">
+        <span id="gift-count"></span>
+        <button id="gift-all-button" type="button" class="text-button">Markér alle</button>
+        <button id="gift-none-button" type="button" class="text-button">Fjern alle</button>
+      </p>
       <ul id="option-list" class="option-list" aria-label="Medarbejdere på hjulet"></ul>
     </section>
 
