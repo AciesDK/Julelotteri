@@ -472,3 +472,24 @@ spinButton.addEventListener("click", spinWheel);
 
 render();
 document.fonts?.ready.then(() => drawWheel());
+
+function letItSnow() {
+  const snow = document.querySelector("#snow");
+  if (!snow || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const flakes = ["❄", "❅", "❆", "•"];
+  const count = Math.round(Math.min(60, Math.max(25, window.innerWidth / 30)));
+  for (let index = 0; index < count; index += 1) {
+    const flake = document.createElement("span");
+    flake.className = "snowflake";
+    flake.textContent = flakes[index % flakes.length];
+    flake.style.left = `${Math.random() * 100}vw`;
+    flake.style.fontSize = `${0.5 + Math.random() * 1.1}rem`;
+    flake.style.opacity = `${0.45 + Math.random() * 0.5}`;
+    flake.style.setProperty("--drift", `${(Math.random() - 0.5) * 8}rem`);
+    flake.style.animationDuration = `${9 + Math.random() * 12}s`;
+    flake.style.animationDelay = `${-Math.random() * 20}s`;
+    snow.append(flake);
+  }
+}
+
+letItSnow();

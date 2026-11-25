@@ -420,3 +420,90 @@ input::placeholder {
 .option-color.is-off {
   background: transparent !important;
 }
+
+/* Julepynt */
+.snow {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.snowflake {
+  position: absolute;
+  top: -2rem;
+  color: #8fc3ea;
+  text-shadow: 0 0 3px rgba(255, 255, 255, 0.9);
+  user-select: none;
+  animation: snowfall linear infinite;
+  will-change: transform;
+}
+
+@keyframes snowfall {
+  from {
+    transform: translate3d(0, -2rem, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(var(--drift, 2rem), 105vh, 0) rotate(360deg);
+  }
+}
+
+.app-shell {
+  position: relative;
+  z-index: 1;
+}
+
+.title-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-end;
+}
+
+.title-gift {
+  width: 2.6rem;
+  height: 2.6rem;
+  flex: 0 0 auto;
+  margin-bottom: 0.55rem;
+  transform: rotate(8deg);
+}
+
+.santa {
+  position: absolute;
+  z-index: 3;
+  top: -4%;
+  right: -6%;
+  width: 22%;
+  filter: drop-shadow(0 0.5rem 0.8rem rgba(18, 29, 80, 0.25));
+  transform: rotate(10deg);
+}
+
+.wheel-gift {
+  position: absolute;
+  z-index: 3;
+  bottom: 0;
+  right: -3%;
+  width: 15%;
+  filter: drop-shadow(0 0.5rem 0.8rem rgba(18, 29, 80, 0.25));
+  transform: rotate(10deg);
+}
+
+.wheel-gift-left {
+  right: auto;
+  left: -2%;
+  width: 16%;
+  transform: rotate(-12deg);
+}
+
+.result-name::before,
+.result-name::after {
+  content: " 🎁 ";
+  font-size: 0.7em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowflake {
+    animation: none;
+    display: none;
+  }
+}
