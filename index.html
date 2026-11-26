@@ -11,6 +11,14 @@
 </head>
 <body class="is-locked">
   <div id="snow" class="snow" aria-hidden="true"></div>
+  <div id="import-banner" class="import-banner" role="dialog" aria-live="polite" hidden>
+    <p id="import-text" class="import-text"></p>
+    <div class="import-actions">
+      <button id="import-accept" type="button" class="button button-secondary">Indlæs status</button>
+      <button id="import-cancel" type="button" class="text-button">Annuller</button>
+    </div>
+  </div>
+
   <main class="app-shell">
     <section class="intro" aria-labelledby="page-title">
       <div class="tabs" role="tablist" aria-label="Vælg hjul">
@@ -31,7 +39,14 @@
       <p id="intro-text" class="intro-text">Kun medarbejdere, der har afleveret en gave, er med i julelotteriet.</p>
 
       <div class="admin-bar">
-        <button id="admin-toggle" type="button" class="text-button admin-toggle">🔒 Rediger navne</button>
+        <div class="admin-row">
+          <button id="admin-toggle" type="button" class="text-button admin-toggle">🔒 Rediger navne</button>
+          <button id="share-button" type="button" class="text-button">🔗 Del status</button>
+        </div>
+        <div class="share-bar">
+          <p id="share-message" class="share-message" aria-live="polite"></p>
+          <input id="share-link" class="share-link" type="text" readonly hidden aria-label="Link til delt status" />
+        </div>
         <form id="admin-form" class="admin-form" hidden>
           <div class="input-row">
             <input id="admin-code" type="password" autocomplete="off" placeholder="Kode" aria-label="Kode til redigering" />

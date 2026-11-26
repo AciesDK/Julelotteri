@@ -533,3 +533,63 @@ input::placeholder {
 .gift-summary .is-invisible {
   visibility: hidden;
 }
+
+/* Del status */
+.admin-row {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: space-between;
+}
+
+.share-message {
+  margin: 0.2rem 0 0.3rem;
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.share-message:empty {
+  display: none;
+}
+
+.share-link {
+  width: 100%;
+  font-size: 0.72rem;
+}
+
+.share-link[hidden] {
+  display: none;
+}
+
+.import-banner {
+  position: fixed;
+  z-index: 10;
+  top: 1rem;
+  left: 50%;
+  width: min(36rem, calc(100% - 2rem));
+  border: 2px solid var(--sky);
+  border-radius: 0.6rem;
+  padding: 1rem 1.1rem;
+  background: #ffffff;
+  box-shadow: 0 1rem 2.5rem rgba(18, 29, 80, 0.25);
+  transform: translateX(-50%);
+}
+
+.import-banner[hidden] {
+  display: none;
+}
+
+.import-text {
+  margin: 0 0 0.8rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.import-actions {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.import-actions [hidden] {
+  display: none;
+}

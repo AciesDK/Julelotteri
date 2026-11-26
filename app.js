@@ -60,6 +60,13 @@ const adminToggle = document.querySelector("#admin-toggle");
 const adminForm = document.querySelector("#admin-form");
 const adminCode = document.querySelector("#admin-code");
 const adminMessage = document.querySelector("#admin-message");
+const shareButton = document.querySelector("#share-button");
+const shareMessage = document.querySelector("#share-message");
+const shareLink = document.querySelector("#share-link");
+const importBanner = document.querySelector("#import-banner");
+const importText = document.querySelector("#import-text");
+const importAccept = document.querySelector("#import-accept");
+const importCancel = document.querySelector("#import-cancel");
 
 let mode = "lottery";
 let options = loadOptions();
@@ -68,6 +75,7 @@ let winsByMode = { lottery: loadWins(WINS_STORAGE_KEY), side: loadWins(SIDE_WINS
 let currentRotation = 0;
 let isSpinning = false;
 let isAdmin = false;
+let pendingImport = null;
 
 function loadOptions() {
   const saved = loadList(STORAGE_KEY, null);
@@ -247,6 +255,7 @@ function render() {
   spinButton.disabled = wheelOptions.length < 2 || isSpinning;
   clearButton.disabled = options.length === 0 || isSpinning;
   restoreButton.disabled = isSpinning;
+  shareButton.disabled = isSpinning;
   resetWinsButton.disabled = isSpinning || !hasAnyWins();
   wheelHint.textContent = wheelOptions.length < 2 ? config.tooFew : `${wheelOptions.length} medarbejdere på hjulet`;
 }
@@ -558,6 +567,9 @@ function showResult(winner, forMode) {
 }
 
 tabs.forEach((tab) => tab.addEventListener("click", () => setMode(tab.dataset.mode)));
+shareButton.addEventListener("click", shareStatus);
+importAccept.addEventListener("click", acceptImport);
+importCancel.addEventListener("click", cancelImport);
 adminToggle.addEventListener("click", toggleAdmin);
 adminForm.addEventListener("submit", unlockAdmin);
 optionForm.addEventListener("submit", addOption);
@@ -572,6 +584,8 @@ spinButton.addEventListener("click", spinWheel);
 
 render();
 loadAdmin();
+checkForSharedStatus();
+window.addEventListener("hashchange", checkForSharedStatus);
 document.fonts?.ready.then(() => drawWheel());
 
 function letItSnow() {
@@ -594,3 +608,120 @@ function letItSnow() {
 }
 
 letItSnow();
+
+/* Del status som link */
+function toBase64Url(buffer) {
+  let binary = "";
+  new Uint8Array(buffer).forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromBase64Url(text) {
+  const base64 = text.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(base64 + "===".slice((base64.length + 3) % 4));
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+async function packStatus(status) {
+  const stream = new Blob([JSON.stringify(status)]).stream().pipeThrough(new CompressionStream("gzip"));
+  return toBase64Url(await new Response(stream).arrayBuffer());
+}
+
+async function unpackStatus(text) {
+  const stream = new Blob([fromBase64Url(text)]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return JSON.parse(await new Response(stream).text());
+}
+
+function cleanWins(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter(([key, count]) => typeof key === "string" && key.length <= 40 && Number.isInteger(count) && count >= 0),
+  );
+}
+
+function validateStatus(status) {
+  if (!status || status.v !== 1) return null;
+  const isNameList = (list) => Array.isArray(list) && list.length <= 300 && list.every((item) => typeof item === "string" && item.length <= 40);
+  if (!isNameList(status.options) || !isNameList(status.gifts)) return null;
+  return {
+    options: status.options,
+    gifts: status.gifts,
+    wins: { lottery: cleanWins(status.wins?.lottery), side: cleanWins(status.wins?.side) },
+    savedAt: typeof status.t === "number" ? status.t : null,
+  };
+}
+
+function countWins(wins) {
+  return Object.values(wins).reduce((sum, count) => sum + count, 0);
+}
+
+async function shareStatus() {
+  if (isSpinning) return;
+  const status = { v: 1, t: Date.now(), options, gifts: [...gifts], wins: winsByMode };
+  const url = `${location.origin}${location.pathname}#s=${await packStatus(status)}`;
+  shareLink.value = url;
+  shareLink.hidden = false;
+  try {
+    await navigator.clipboard.writeText(url);
+    shareMessage.textContent = "Linket er kopieret. Send det til den, der skal trække lod.";
+  } catch {
+    shareMessage.textContent = "Kopiér linket herunder og send det til den, der skal trække lod.";
+  }
+  shareLink.select();
+}
+
+async function checkForSharedStatus() {
+  const match = location.hash.match(/^#s=([A-Za-z0-9_-]+)$/);
+  if (!match) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  try {
+    pendingImport = validateStatus(await unpackStatus(match[1]));
+  } catch {
+    pendingImport = null;
+  }
+  if (!pendingImport) {
+    importText.textContent = "Linket kunne ikke læses. Bed om et nyt link.";
+    importAccept.hidden = true;
+    importCancel.textContent = "Luk";
+    importBanner.hidden = false;
+    return;
+  }
+
+  const when = pendingImport.savedAt
+    ? new Date(pendingImport.savedAt).toLocaleString("da-DK", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })
+    : "ukendt tidspunkt";
+  const giftCountShared = pendingImport.options.filter((name) => pendingImport.gifts.includes(nameKey(name))).length;
+  const lotteryDraws = countWins(pendingImport.wins.lottery);
+  const sideDraws = countWins(pendingImport.wins.side);
+  let text = `Delt status fra ${when}: ${pendingImport.options.length} medarbejdere, ${giftCountShared} gavegivere, `
+    + `${lotteryDraws} ${lotteryDraws === 1 ? "gavetrækning" : "gavetrækninger"} og ${sideDraws} ${sideDraws === 1 ? "sidepræmie" : "sidepræmier"}. `
+    + "Indlæs den for at fortsætte derfra. Det erstatter listen, fluebenene og tællerne i denne browser.";
+  const sameNames = pendingImport.options.length === options.length
+    && pendingImport.options.every((name) => options.some((own) => nameKey(own) === nameKey(name)));
+  if (isAdmin && !sameNames) text += " Bemærk: navnelisten i linket er ikke den samme som din.";
+  importText.textContent = text;
+  importAccept.hidden = false;
+  importCancel.textContent = "Annuller";
+  importBanner.hidden = false;
+}
+
+function acceptImport() {
+  if (!pendingImport || isSpinning) return;
+  options = [...pendingImport.options];
+  gifts = new Set(pendingImport.gifts);
+  winsByMode = { lottery: { ...pendingImport.wins.lottery }, side: { ...pendingImport.wins.side } };
+  saveOptions();
+  saveGifts();
+  saveWins();
+  pendingImport = null;
+  importBanner.hidden = true;
+  result.replaceChildren();
+  render();
+}
+
+function cancelImport() {
+  pendingImport = null;
+  importBanner.hidden = true;
+}
