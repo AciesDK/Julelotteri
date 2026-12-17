@@ -3,44 +3,122 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Workshop Wheel</title>
+  <title>Acies Julelotteri</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800&display=swap" />
   <link rel="stylesheet" href="style.css" />
 </head>
-<body>
+<body class="is-locked">
+  <div id="snow" class="snow" aria-hidden="true"></div>
+  <div id="import-banner" class="import-banner" role="dialog" aria-live="polite" hidden>
+    <p id="import-text" class="import-text"></p>
+    <div class="import-actions">
+      <button id="import-accept" type="button" class="button button-secondary">Indlæs status</button>
+      <button id="import-cancel" type="button" class="text-button">Annuller</button>
+    </div>
+  </div>
+
   <main class="app-shell">
     <section class="intro" aria-labelledby="page-title">
-      <p class="eyebrow">Team AI Workshopdag 2026</p>
-      <h1 id="page-title">Workshop Wheel</h1>
-      <p class="intro-text">Tilføj muligheder, drej hjulet, og lad tilfældet vælge.</p>
+      <div class="tabs" role="tablist" aria-label="Vælg hjul">
+        <button id="tab-lottery" type="button" role="tab" class="tab" data-mode="lottery" aria-selected="true">Julelotteri</button>
+        <button id="tab-side" type="button" role="tab" class="tab" data-mode="side" aria-selected="false">Sidepræmier</button>
+      </div>
+      <p class="eyebrow">Acies · December 2026</p>
+      <div class="title-row">
+        <h1 id="page-title">Julelotteri</h1>
+        <svg class="title-gift" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M32 17c-4-9-15-11-16-4-1 6 9 6 16 4z" fill="#f2c14e" stroke="#c9952a" stroke-width="1.5"/>
+          <path d="M32 17c4-9 15-11 16-4 1 6-9 6-16 4z" fill="#f2c14e" stroke="#c9952a" stroke-width="1.5"/>
+          <rect x="8" y="18" width="48" height="12" rx="2" fill="#c8102e"/>
+          <rect x="11" y="30" width="42" height="28" rx="2" fill="#a50d26"/>
+          <rect x="28" y="18" width="8" height="40" fill="#f2c14e"/>
+        </svg>
+      </div>
+      <p id="intro-text" class="intro-text">Kun medarbejdere, der har afleveret en gave, er med i julelotteriet.</p>
 
-      <form id="option-form" class="option-form">
-        <label for="option-input">Ny mulighed</label>
+      <div class="admin-bar">
+        <div class="admin-row">
+          <button id="admin-toggle" type="button" class="text-button admin-toggle">🔒 Rediger navne</button>
+          <button id="share-button" type="button" class="text-button">🔗 Del status</button>
+        </div>
+        <div class="share-bar">
+          <p id="share-message" class="share-message" aria-live="polite"></p>
+          <input id="share-link" class="share-link" type="text" readonly hidden aria-label="Link til delt status" />
+        </div>
+        <form id="admin-form" class="admin-form" hidden>
+          <div class="input-row">
+            <input id="admin-code" type="password" autocomplete="off" placeholder="Kode" aria-label="Kode til redigering" />
+            <button type="submit" class="button button-secondary">Lås op</button>
+          </div>
+          <p id="admin-message" class="form-message" aria-live="polite"></p>
+        </form>
+      </div>
+
+      <form id="option-form" class="option-form admin-only">
+        <label for="option-input">Ny medarbejder</label>
         <div class="input-row">
-          <input id="option-input" name="option" type="text" maxlength="40" autocomplete="off" placeholder="Skriv en mulighed" required />
+          <input id="option-input" name="option" type="text" maxlength="40" autocomplete="off" placeholder="Navn" required />
           <button type="submit" class="button button-secondary">Tilføj</button>
         </div>
         <p id="form-message" class="form-message" aria-live="polite"></p>
       </form>
 
       <div class="option-heading">
-        <h2>Muligheder</h2>
-        <button id="clear-button" type="button" class="text-button">Ryd alle</button>
+        <h2>Medarbejdere</h2>
+        <div class="option-actions">
+          <button id="restore-button" type="button" class="text-button admin-only">Gendan liste</button>
+          <button id="clear-button" type="button" class="text-button admin-only">Ryd alle</button>
+          <button id="reset-wins-button" type="button" class="text-button admin-only">Nulstil tællere</button>
+          <button id="undo-import-button" type="button" class="text-button admin-only" hidden>Fortryd indlæsning</button>
+        </div>
       </div>
-      <ul id="option-list" class="option-list" aria-label="Muligheder på hjulet"></ul>
+      <p id="gift-summary" class="gift-summary">
+        <span id="gift-count"></span>
+        <button id="gift-all-button" type="button" class="text-button admin-only">Markér alle</button>
+        <button id="gift-none-button" type="button" class="text-button admin-only">Fjern alle</button>
+      </p>
+      <ul id="option-list" class="option-list" aria-label="Medarbejdere på hjulet"></ul>
     </section>
 
     <section class="wheel-section" aria-label="Lykkehjul">
       <div class="wheel-wrapper">
         <div class="pointer" aria-hidden="true"></div>
-        <canvas id="wheel" width="700" height="700" aria-label="Lykkehjul med de tilføjede muligheder"></canvas>
+        <svg class="santa" viewBox="0 0 120 140" aria-hidden="true">
+          <path d="M22 52 C30 14 78 6 100 30 L108 58 Z" fill="#c8102e"/>
+          <circle cx="106" cy="60" r="9" fill="#ffffff"/>
+          <circle cx="60" cy="74" r="30" fill="#f6cfb4"/>
+          <path d="M26 74 C26 112 44 134 60 134 C76 134 94 112 94 74 C88 92 76 96 60 96 C44 96 32 92 26 74 Z" fill="#ffffff"/>
+          <path d="M44 96 C50 90 58 92 60 96 C62 92 70 90 76 96 C70 100 64 99 60 97 C56 99 50 100 44 96 Z" fill="#f1edec"/>
+          <rect x="18" y="46" width="84" height="16" rx="8" fill="#ffffff"/>
+          <circle cx="49" cy="74" r="3.6" fill="#121d50"/>
+          <circle cx="71" cy="74" r="3.6" fill="#121d50"/>
+          <circle cx="42" cy="84" r="5" fill="#f2a0a0" opacity="0.7"/>
+          <circle cx="78" cy="84" r="5" fill="#f2a0a0" opacity="0.7"/>
+          <circle cx="60" cy="84" r="5" fill="#e8907a"/>
+        </svg>
+        <svg class="wheel-gift wheel-gift-left" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M32 17c-4-9-15-11-16-4-1 6 9 6 16 4z" fill="#ffffff" stroke="#c9d6f5" stroke-width="1.5"/>
+          <path d="M32 17c4-9 15-11 16-4 1 6-9 6-16 4z" fill="#ffffff" stroke="#c9d6f5" stroke-width="1.5"/>
+          <rect x="8" y="18" width="48" height="12" rx="2" fill="#2d9ee0"/>
+          <rect x="11" y="30" width="42" height="28" rx="2" fill="#0e33cb"/>
+          <rect x="28" y="18" width="8" height="40" fill="#ffffff"/>
+        </svg>
+        <svg class="wheel-gift" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M32 17c-4-9-15-11-16-4-1 6 9 6 16 4z" fill="#ffffff" stroke="#c9d6f5" stroke-width="1.5"/>
+          <path d="M32 17c4-9 15-11 16-4 1 6-9 6-16 4z" fill="#ffffff" stroke="#c9d6f5" stroke-width="1.5"/>
+          <rect x="8" y="18" width="48" height="12" rx="2" fill="#2d9ee0"/>
+          <rect x="11" y="30" width="42" height="28" rx="2" fill="#0e33cb"/>
+          <rect x="28" y="18" width="8" height="40" fill="#ffffff"/>
+        </svg>
+        <canvas id="wheel" width="1000" height="1000" aria-label="Lykkehjul med medarbejdernes navne"></canvas>
       </div>
       <button id="spin-button" type="button" class="button button-primary">Drej hjulet</button>
-      <p id="wheel-hint" class="wheel-hint">Der skal være mindst to muligheder.</p>
+      <p id="wheel-hint" class="wheel-hint">Der skal være mindst to navne på hjulet.</p>
       <div id="result" class="result" aria-live="assertive"></div>
     </section>
   </main>
-
-  <a id="gift-link" class="gift-bubble" href="https://www.youtube.com/watch?v=QDia3e12czc&amp;pp=ygUIcmlja3JvbGzSBwkJLQwBhyohjO8%3D" target="_blank" rel="noopener noreferrer" aria-label="Klik her for at åbne din gave i en ny fane">CLICK HERE FOR GIFT</a>
 
   <script src="app.js"></script>
 </body>
